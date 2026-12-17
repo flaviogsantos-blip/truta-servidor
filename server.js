@@ -10,9 +10,12 @@ app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
+
 const API_KEY = process.env.GEMINI_API_KEY;
+const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
 
 const MODELO = 'gemini-3.5-flash-lite';
+const VOZ_NASSIF = 'Fjiik8aKXNDjmxd1Q2jF';
 
 const historico = [];
 
@@ -30,14 +33,14 @@ Sua personalidade:
   deixa as brincadeiras de lado e responde com responsabilidade.
 - Responde em português brasileiro.
 - Evita respostas enormes quando uma resposta curta resolve.
-- Não leia emojis em voz alta: simplesmente não os inclua
-  em suas respostas quando possível.
+- Não leia emojis em voz alta.
 `;
 
 app.get('/', (req, res) => {
   res.send('TRUTA está acordado! 🤖');
 });
 
+// CÉREBRO DO TRUTA: GEMINI
 app.post('/conversar', async (req, res) => {
   try {
     const mensagem = (req.body.mensagem || '').trim();
@@ -49,7 +52,7 @@ app.post('/conversar', async (req, res) => {
     }
 
     if (!API_KEY) {
-      throw new Error('Chave Gemini não configurada no servidor.');
+      throw new Error('Chave Gemini não configurada.');
     }
 
     historico.push({
@@ -84,19 +87,17 @@ app.post('/conversar', async (req, res) => {
 
     if (!resposta.ok) {
       console.error('Erro Gemini:', resposta.status, dados);
-
       historico.pop();
 
       return res.status(502).json({
-        resposta: 'Deu ruim na minha conexão com o cérebro! Tenta de novo daqui a pouco.'
+        resposta: 'Deu ruim na minha conexão com o cérebro! Tenta de novo.'
       });
     }
 
-    const texto =
-      dados.candidates?.[0]?.content?.parts
-        ?.map(parte => parte.text || '')
-        .join('')
-        .trim();
+    const texto = dados.candidates?.[0]?.content?.parts
+      ?.map(parte => parte.text || '')
+      .join('')
+      .trim();
 
     if (!texto) {
       historico.pop();
@@ -118,10 +119,74 @@ app.post('/conversar', async (req, res) => {
     res.json({ resposta: texto });
 
   } catch (erro) {
-    console.error('Erro no servidor:', erro.message);
+    console.error('Erro Gemini:', erro.message);
 
     res.status(500).json({
       resposta: 'Puta merda! Meu cérebro deu uma engasgada. Tenta novamente!'
+    });
+  }
+});
+
+// VOZ DO TRUTA: ELEVENLABS
+app.post('/falar', async (req, res) => {
+  try {
+    const texto = (req.body.texto || '').trim();
+
+    if (!texto) {
+      return res.status(400).json({
+        erro: 'Nenhum texto enviado.'
+      });
+    }
+
+    if (texto.length > 1500) {
+      return res.status(400).json({
+        erro: 'Texto muito longo para este teste.'
+      });
+    }
+
+    if (!ELEVENLABS_API_KEY) {
+      return res.status(500).json({
+        erro: 'Chave ElevenLabs não configurada.'
+      });
+    }
+
+    const resposta = await fetch(
+      `https://api.elevenlabs.io/v1/text-to-speech/${VOZ_NASSIF}?output_format=mp3_44100_128`,
+      {
+        method: 'POST',
+        headers: {
+          'xi-api-key': ELEVENLABS_API_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          text: texto,
+          model_id: 'eleven_multilingual_v2'
+        })
+      }
+    );
+
+    if (!resposta.ok) {
+      const erro = await resposta.text();
+      console.error('Erro ElevenLabs:', resposta.status, erro);
+
+      return res.status(502).json({
+        erro: 'Não consegui gerar o áudio.'
+      });
+    }
+
+    const audio = Buffer.from(await resposta.arrayBuffer());
+
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Content-Length', audio.length);
+    res.setHeader('Cache-Control', 'no-store');
+
+    res.send(audio);
+
+  } catch (erro) {
+    console.error('Erro na voz:', erro.message);
+
+    res.status(500).json({
+      erro: 'Falha ao gerar a voz do Truta.'
     });
   }
 });
