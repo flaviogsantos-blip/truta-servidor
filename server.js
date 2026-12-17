@@ -15,7 +15,7 @@ const API_KEY = process.env.GEMINI_API_KEY;
 const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
 
 const MODELO = 'gemini-3.5-flash-lite';
-const VOZ_NASSIF = 'Fjiik8aKXNDjmxd1Q2jF';
+const VOZ_NASSIF = 'kG4XPunejXxupf0JQMDA';
 
 const historico = [];
 
